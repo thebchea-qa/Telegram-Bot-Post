@@ -5,7 +5,7 @@ import mimetypes
 import secrets
 from urllib.parse import urlencode
 
-UNKNOWN = "Delivery unknown. Check Telegram before rescheduling."
+UNKNOWN = "Delivery unknown. Check Telegram before resending."
 
 
 class TelegramError(Exception):
