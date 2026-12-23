@@ -1,0 +1,15 @@
+{
+  "name": "telegram-post-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test.mjs",
+    "dev": "wrangler dev --test-scheduled",
+    "init:local": "wrangler d1 execute studio --local --file=schema.sql",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "miniflare": "^5.20261217.1",
+    "wrangler": "4.177.0"
+  }
+}
