@@ -1,9 +1,0 @@
-{
-  "name": "telegram-post-studio",
-  "main": "worker.js",
-  "compatibility_date": "2026-01-01",
-  "triggers": { "crons": ["* * * * *"] },
-  "d1_databases": [{ "binding": "DB", "database_name": "studio", "database_id": "00000000-0000-0000-0000-000000000000" }],
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "studio-attachments" }],
-  "vars": { "APP_ORIGIN": "http://127.0.0.1:8080" }
-}

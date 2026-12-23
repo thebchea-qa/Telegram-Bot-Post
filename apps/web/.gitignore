@@ -1,7 +1,5 @@
-.env*
-!.env.example
+/public/js/
+# Local files left by earlier Cloudflare builds
 .dev.vars*
 .wrangler/
-node_modules/
-dist/
 wrangler.toml

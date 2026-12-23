@@ -1,73 +1,218 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https: http://127.0.0.1:8787; img-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>Post Studio · Telegram scheduler</title>
-  <link rel="stylesheet" href="style.css">
-  <script type="module" src="app.js"></script>
-</head>
-<body>
-  <header><div class="wrap row">
-    <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect rx="12" width="40" height="40" fill="#295bea"/><path fill="white" d="M7 19 33 8 25 32 19 24 15 28 15 22 28 13 13 20Z"/></svg>Post Studio</div>
-    <span id="identity"></span><button id="logout" hidden>Sign out</button>
-  </div></header>
-  <main class="wrap">
-    <form class="card" id="login">
-      <small>PRIVATE WORKSPACE</small>
-      <h1>Welcome back</h1>
-      <p>Sign in to manage your Telegram posts.</p>
-      <label for="password">Admin password</label>
-      <input id="password" type="password" autocomplete="current-password" required maxlength="512">
-      <button class="primary">Sign in &nbsp; →</button>
-      <p id="loginError" role="alert"></p>
-    </form>
-    <section id="workspace" hidden>
-      <div class="row title"><h1>New post</h1><span id="zone"></span></div>
-      <div class="columns">
-        <section class="card">
-          <div class="row"><h2>Destinations</h2><button id="sync" class="plain">↻ Refresh</button></div>
-          <input id="search" type="search" placeholder="Search by name or ID" aria-label="Find a destination">
-          <div class="row"><span id="count"></span><button class="plain" id="all">Select all</button><button class="plain" id="clear">Clear</button></div>
-          <div id="chats"></div>
-          <form id="add" class="row"><input id="chat" aria-label="Chat ID or channel username" required placeholder="@channel or chat ID"><button>Add</button></form>
-          <p id="info" role="status">Only saved chats and recent Telegram updates are available.</p>
-        </section>
-        <section class="card">
-          <div class="row"><h2>Message</h2><span id="length"></span></div>
-          <textarea id="message" rows="7" placeholder="Write your message…"></textarea>
-          <div class="row tools">
-            <button id="photo">＋ Image</button><button id="document">＋ File</button><button id="link">＋ Link</button>
-            <input type="file" id="file" hidden>
-          </div>
-          <div id="attachment" class="row" hidden><span id="filename"></span><button id="detach" class="plain">Remove</button></div>
-          <hr>
-          <label for="when">Schedule for</label>
-          <input type="datetime-local" id="when">
-          <div class="row actions"><button id="now">Send immediately</button><button class="primary" id="later">Schedule post</button></div>
-          <p role="status" id="notice"></p>
-        </section>
-        <section class="card preview">
-          <div class="row"><h2>Mobile preview</h2><span>Telegram</span></div>
-          <div class="phone">
-            <div class="bar"><span>‹</span><strong id="recipient">Your channel</strong><span>⋮</span></div>
-            <div class="feed"><div class="bubble">
-              <img id="picture" alt="Attachment preview" hidden>
-              <strong id="doc"></strong><div id="copy" dir="auto"></div>
-              <time id="time"></time>
-            </div></div>
-          </div>
-        </section>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self' https://api.telegram.org; img-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Post Studio · Telegram sender</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="js/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap row">
+        <div class="brand">
+          <svg viewBox="0 0 40 40" aria-hidden="true">
+            <rect rx="12" width="40" height="40" fill="#295bea" />
+            <path fill="white" d="M7 19 33 8 25 32 19 24 15 28 15 22 28 13 13 20Z" /></svg
+          >Post Studio
+        </div>
+        <button id="logout" hidden>Lock dashboard</button>
       </div>
-      <section class="card history">
-        <div class="row"><h2>Delivery queue</h2><select id="filter" aria-label="Filter posts">
-          <option>All statuses</option><option>Queued</option><option>Sending</option><option>Sent</option><option>Rejected</option><option>Unknown</option>
-        </select><button id="reload">Refresh</button></div>
-        <div id="posts"></div>
+    </header>
+    <main class="wrap">
+      <form class="card" id="login" autocomplete="off">
+        <small>POST STUDIO · LOCAL SIGN-IN</small>
+        <h1 id="loginTitle">Sign in</h1>
+        <p id="loginHelp">Enter your password to unlock saved bots in this browser.</p>
+        <label for="password">Dashboard password</label>
+        <input id="password" type="password" autocomplete="current-password" required />
+        <div id="confirmation" hidden>
+          <label for="repeatPassword">Confirm password</label>
+          <input id="repeatPassword" type="password" autocomplete="new-password" disabled />
+        </div>
+        <button id="signIn" class="primary" disabled>Sign in</button>
+        <p id="loginError" role="alert"></p>
+        <p>
+          Your password encrypts bot names and tokens in this browser. Chats, templates and history
+          remain unencrypted. Use a trusted device.
+        </p>
+      </form>
+      <section id="bots" class="card" hidden>
+        <div id="botManager">
+          <div class="row">
+            <h1>My bots</h1>
+            <button id="changePassword" class="plain">Change password</button>
+            <button id="addBot" class="primary">+ Add Bot</button>
+          </div>
+          <div id="botRows"></div>
+          <p id="botConfigStatus" class="error" role="status"></p>
+        </div>
+        <div class="row">
+          <label for="botList">Sending bot</label>
+          <select id="botList" autocomplete="off"></select>
+          <button id="connect" class="primary">Connect</button>
+          <span id="identity" role="status"></span>
+        </div>
+        <dialog id="botDialog" aria-labelledby="botHeading">
+          <form id="botForm" autocomplete="off">
+            <h2 id="botHeading">Add Bot</h2>
+            <label for="botName">Bot name (optional)</label>
+            <input
+              id="botName"
+              type="text"
+              autocomplete="off"
+              maxlength="80"
+              placeholder="Announcements"
+            />
+            <label for="token">Bot token</label>
+            <input
+              id="token"
+              type="password"
+              required
+              placeholder="Paste your token from @BotFather"
+              autocomplete="off"
+              maxlength="256"
+              spellcheck="false"
+            />
+            <label class="row"><input type="checkbox" id="makeDefault" />Set as default bot</label>
+            <p id="botError" class="error" role="alert"></p>
+            <div class="row dialogActions">
+              <button type="button" id="cancelBot">Cancel</button>
+              <button class="primary">Save bot</button>
+            </div>
+          </form>
+        </dialog>
+        <dialog id="passwordDialog" aria-labelledby="passwordHeading">
+          <form id="passwordForm">
+            <h2 id="passwordHeading">Change password</h2>
+            <label for="currentPassword">Current password</label>
+            <input id="currentPassword" type="password" autocomplete="current-password" required />
+            <label for="newPassword">New password (6+ characters)</label>
+            <input id="newPassword" type="password" autocomplete="new-password" required />
+            <label for="confirmNewPassword">Confirm new password</label>
+            <input id="confirmNewPassword" type="password" autocomplete="new-password" required />
+            <p id="passwordError" class="error" role="alert"></p>
+            <div class="row dialogActions">
+              <button type="button" id="cancelPassword">Cancel</button>
+              <button class="primary">Change password</button>
+            </div>
+          </form>
+        </dialog>
       </section>
-    </section>
-  </main>
-</body>
+      <section id="workspace" hidden>
+        <div class="row title">
+          <h1>New post</h1>
+          <span id="zone"></span>
+        </div>
+        <div class="columns">
+          <section class="card">
+            <div class="row">
+              <h2>Destinations</h2>
+              <button id="sync" class="plain">↻ Refresh</button>
+            </div>
+            <input
+              id="search"
+              type="search"
+              placeholder="Search by name or ID"
+              aria-label="Find a destination"
+            />
+            <div class="row">
+              <span id="count"></span><button class="plain" id="all">Select all</button
+              ><button class="plain" id="clear">Clear</button>
+            </div>
+            <div id="chats"></div>
+            <form id="add" class="row">
+              <input
+                id="chat"
+                aria-label="Chat ID or channel username"
+                required
+                placeholder="@channel or chat ID"
+              /><button>Add</button>
+            </form>
+            <p id="info" role="status">
+              Only saved chats and recent Telegram updates are available.
+            </p>
+          </section>
+          <section class="card">
+            <div class="row">
+              <h2>Message</h2>
+              <span id="length"></span>
+            </div>
+            <div class="row templateBar">
+              <select id="templates" aria-label="Message template"></select>
+              <button id="useTemplate">Use</button>
+              <button id="newTemplate" class="plain">+ New template</button>
+            </div>
+            <div class="row templateActions" id="templateActions" hidden>
+              <button id="editTemplate" class="plain">Edit template</button>
+              <button id="deleteTemplate" class="plain danger">Delete template</button>
+            </div>
+            <dialog id="templateDialog" aria-labelledby="templateHeading">
+              <form id="templateForm">
+                <h2 id="templateHeading">New template</h2>
+                <label for="templateName">Template name</label>
+                <input id="templateName" maxlength="80" required />
+                <label for="templateText">Message text</label>
+                <textarea id="templateText" rows="7" required></textarea>
+                <p>Text and links only. Attach files when sending.</p>
+                <p id="templateError" role="alert" class="error"></p>
+                <div class="row dialogActions">
+                  <button type="button" id="cancelTemplate">Cancel</button>
+                  <button class="primary">Save template</button>
+                </div>
+              </form>
+            </dialog>
+            <textarea id="message" rows="7" placeholder="Write your message…"></textarea>
+            <div class="row tools">
+              <button id="photo">＋ Image</button><button id="document">＋ File</button
+              ><button id="link">＋ Link</button>
+              <input type="file" id="file" hidden />
+            </div>
+            <div id="attachment" class="row" hidden>
+              <span id="filename"></span><button id="detach" class="plain">Remove</button>
+            </div>
+            <hr />
+            <div class="row actions"><button class="primary" id="now">Send now</button></div>
+            <p role="status" id="notice"></p>
+          </section>
+          <section class="card preview">
+            <div class="row">
+              <h2>Mobile preview</h2>
+              <span>Telegram</span>
+            </div>
+            <div class="phone">
+              <div class="bar">
+                <span>‹</span><strong id="recipient">Your channel</strong><span>⋮</span>
+              </div>
+              <div class="feed">
+                <div class="bubble">
+                  <img id="picture" alt="Attachment preview" hidden />
+                  <strong id="doc"></strong>
+                  <div id="copy" dir="auto"></div>
+                  <time id="time"></time>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+        <section class="card history">
+          <div class="row">
+            <h2>Delivery history</h2>
+            <select id="filter" aria-label="Filter posts">
+              <option>All statuses</option>
+              <option>Sent</option>
+              <option>Rejected</option>
+              <option>Unknown</option></select
+            ><button id="reload">Refresh</button>
+          </div>
+          <div id="posts"></div>
+        </section>
+      </section>
+    </main>
+  </body>
 </html>
