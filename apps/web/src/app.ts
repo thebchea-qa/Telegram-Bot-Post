@@ -1,3 +1,4 @@
+import { logout as signOut } from './api.js';
 import { connect, type Bot } from './telegram.js';
 import { openStorage, type BotStorage } from './storage.js';
 import { prepareDelivery, sendNow } from './delivery.js';
@@ -16,10 +17,10 @@ const connectButton = byId<HTMLButtonElement>('connect');
 const identity = byId('identity');
 const emptyWorkspace = byId('workspace').cloneNode(true) as HTMLElement;
 
-void setupLogin((vault, local, configured, warnings) => {
+void setupLogin((initialBots) => {
   const panel = byId('botManager');
-  const availableBots = setupBots(vault, local, configured);
-  byId('botConfigStatus').textContent = warnings.join(' ');
+  const availableBots = setupBots(initialBots);
+  byId('botConfigStatus').textContent = '';
   switcher.hidden = logout.hidden = false;
   select.onchange = () => {
     identity.textContent = '';
@@ -43,7 +44,7 @@ void setupLogin((vault, local, configured, warnings) => {
     identity.textContent = 'Verifying bot…';
     identity.classList.remove('error');
     try {
-      const bot = await connect(selected.token);
+      const bot = await connect(selected.id);
       disconnect = startWorkspace(bot, await openStorage(bot.id));
       connectButton.textContent = 'Switch bot';
     } catch (error) {
@@ -56,7 +57,15 @@ void setupLogin((vault, local, configured, warnings) => {
     }
   };
 });
-logout.onclick = () => location.reload();
+logout.onclick = async () => {
+  logout.disabled = true;
+  try {
+    await signOut();
+  } catch {
+    // Reloading still clears this page; an expired session is harmless.
+  }
+  location.reload();
+};
 window.addEventListener('pagehide', () => {
   byId('workspace').hidden = switcher.hidden = logout.hidden = true;
   byId<HTMLFormElement>('login').reset();

@@ -12,8 +12,9 @@ export class Rejected extends Error {
   }
 }
 
-export async function connect(token: string) {
-  if (!/^\d+:[\w-]+$/.test(token)) throw new Error('Enter a bot token from @BotFather.');
+// All Telegram calls go through the server so the bot token never reaches the browser.
+export async function connect(botId: string) {
+  const base = `api/bots/${encodeURIComponent(botId)}/telegram`;
   async function call(method: string, data: Record<string, string | number | File> = {}) {
     const upload = data.photo || data.document;
     const body = upload ? new FormData() : new URLSearchParams();
@@ -23,27 +24,31 @@ export async function connect(token: string) {
     }
     let reply;
     try {
-      const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      const response = await fetch(new URL(`${base}/${method}`, document.baseURI), {
         method: 'POST',
         body,
         redirect: 'error',
-        credentials: 'omit',
+        credentials: 'same-origin',
         cache: 'no-store',
         referrerPolicy: 'no-referrer',
-        signal: AbortSignal.timeout(upload ? 90000 : 15000),
+        signal: AbortSignal.timeout(upload ? 90000 : 20000),
       });
       if (response.status >= 500) throw new Error();
       reply = await response.json();
       if (typeof reply.ok !== 'boolean') throw new Error();
     } catch {
-      // Browser errors can include the full URL containing the token.
       throw new Error('Could not confirm a response from Telegram. Check your connection.');
     }
     if (!reply.ok) {
       if (reply.error_code === 401)
-        throw new Rejected('Invalid or revoked bot token. Check @BotFather.', 401);
+        throw new Rejected(
+          !reply.description || reply.description === 'Unauthorized'
+            ? 'Invalid or revoked bot token. Check @BotFather.'
+            : reply.description,
+          401,
+        );
       const reason = String(reply.description || 'Telegram rejected this request');
-      throw new Rejected(reason.replaceAll(token, '[hidden]'), reply.error_code);
+      throw new Rejected(reason, reply.error_code);
     }
     return reply.result;
   }

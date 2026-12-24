@@ -6,7 +6,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; connect-src 'self' https://api.telegram.org; img-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'self'; connect-src 'self'; img-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>Post Studio · Telegram sender</title>
     <link rel="stylesheet" href="style.css" />
@@ -21,15 +21,24 @@
             <path fill="white" d="M7 19 33 8 25 32 19 24 15 28 15 22 28 13 13 20Z" /></svg
           >Post Studio
         </div>
-        <button id="logout" hidden>Lock dashboard</button>
+        <button id="logout" hidden>Sign out</button>
       </div>
     </header>
     <main class="wrap">
       <form class="card" id="login" autocomplete="off">
-        <small>POST STUDIO · LOCAL SIGN-IN</small>
+        <small>POST STUDIO</small>
         <h1 id="loginTitle">Sign in</h1>
-        <p id="loginHelp">Enter your password to unlock saved bots in this browser.</p>
-        <label for="password">Dashboard password</label>
+        <p id="loginHelp">Sign in to your Post Studio account.</p>
+        <label for="username">Username</label>
+        <input
+          id="username"
+          type="text"
+          autocomplete="username"
+          required
+          maxlength="32"
+          spellcheck="false"
+        />
+        <label for="password">Password</label>
         <input id="password" type="password" autocomplete="current-password" required />
         <div id="confirmation" hidden>
           <label for="repeatPassword">Confirm password</label>
@@ -38,8 +47,8 @@
         <button id="signIn" class="primary" disabled>Sign in</button>
         <p id="loginError" role="alert"></p>
         <p>
-          Your password encrypts bot names and tokens in this browser. Chats, templates and history
-          remain unencrypted. Use a trusted device.
+          Bot tokens are encrypted on the server. Your session uses an HTTP-only cookie; use a
+          trusted device and HTTPS outside localhost.
         </p>
       </form>
       <section id="bots" class="card" hidden>
@@ -92,7 +101,7 @@
             <h2 id="passwordHeading">Change password</h2>
             <label for="currentPassword">Current password</label>
             <input id="currentPassword" type="password" autocomplete="current-password" required />
-            <label for="newPassword">New password (6+ characters)</label>
+            <label for="newPassword">New password (8+ characters)</label>
             <input id="newPassword" type="password" autocomplete="new-password" required />
             <label for="confirmNewPassword">Confirm new password</label>
             <input id="confirmNewPassword" type="password" autocomplete="new-password" required />
