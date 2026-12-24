@@ -1,6 +1,7 @@
 # Telegram Bot Post
 
-Send text, a photo, or a document to multiple Telegram chats immediately. Choose either app. They share no credentials or history, and both contact Telegram directly.
+Send text, a photo, or a document to multiple Telegram chats immediately. The web dashboard and
+Windows app have separate credentials and history. The web dashboard calls Telegram through its API.
 
 | App | Run locally from this repository | Where data lives |
 | --- | --- | --- |
@@ -15,7 +16,7 @@ Run one of these blocks in PowerShell from the repository root.
 
 ```powershell
 cd apps/web
-python -m pip install -r requirements.txt
+python -m pip install -r ../api/requirements.txt
 npm ci
 npm run dev
 ```
@@ -24,6 +25,9 @@ Open http://127.0.0.1:8080/. Only the first setup and dependency updates require
 `pip install`. On the first visit, create your account with a username and password. In **My bots**,
 add a bot, set your default and connect. The **Message** panel supports reusable text templates for
 each bot. See [web setup](apps/web/README.md) for details.
+
+The web frontend (`apps/web`) and Python API (`apps/api`) build and deploy independently.
+See [AWS deployment](deploy/aws/README.md) for the S3/CloudFront frontend and EC2 API.
 
 **Windows**
 
@@ -43,7 +47,7 @@ Get a token from **@BotFather** and enter it in the app. For a channel, grant th
 | Composer and preview | `src/ui/composer.ts` | `composer.py` |
 | Telegram requests and permissions | `src/telegram.ts` | `telegram_api.py` |
 | Delivery and results | `src/delivery.ts`, `src/ui/history.ts` | `Sender.send_now`, `Sender.finish_send` |
-| Local storage | `serve.py`, `src/api.ts`, `src/storage.ts` | `storage.py`, `credentials.py` |
+| Local storage | `apps/api/serve.py`, `src/api.ts`, `src/storage.ts` | `storage.py`, `credentials.py` |
 | Verification | `npm run build` | `test_sender.py` |
 
 The desktop entry point and database keep their original names for compatibility. Neither app schedules posts. If a delivery is **Unknown**, check Telegram before resending.
@@ -54,7 +58,7 @@ From the repository root after installing dependencies:
 
 ```powershell
 npm --prefix apps/web run build
-python -m unittest discover -s apps/web -p "test_*.py" -v
+python -m py_compile apps/api/serve.py
 python -m unittest discover -s apps/py-exe -v
 ```
 

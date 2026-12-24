@@ -1,0 +1,61 @@
+name: Post Studio frontend
+
+on:
+  push:
+    paths: [apps/web/**, .github/workflows/web.yml]
+  pull_request:
+    paths: [apps/web/**, .github/workflows/web.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: post-studio-web
+          path: apps/web/public/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: post-studio-web-production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: post-studio-web
+          path: public
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_WEB_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Publish to S3 and invalidate CloudFront
+        env:
+          WEB_BUCKET: ${{ vars.AWS_WEB_BUCKET }}
+          DISTRIBUTION: ${{ vars.AWS_WEB_DISTRIBUTION_ID }}
+        run: |
+          : "${WEB_BUCKET:?Set AWS_WEB_BUCKET}" "${DISTRIBUTION:?Set AWS_WEB_DISTRIBUTION_ID}"
+          aws s3 sync public/ "s3://${WEB_BUCKET}/" --delete
+          aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths '/*'

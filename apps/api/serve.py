@@ -25,14 +25,15 @@ try:
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 except ImportError:
     raise SystemExit(
-        "Missing server dependencies. Run: python -m pip install -r apps/web/requirements.txt"
+        "Missing server dependencies. Run: python -m pip install -r apps/api/requirements.txt"
     )
 
 
 ROOT = Path(__file__).resolve().parent
-PUBLIC = ROOT / "public"
+LEGACY_WEB = ROOT.parent / "web"
 DATA_DIR = ROOT / "data"
 DEFAULT_DB = DATA_DIR / "post-studio.db"
+LEGACY_DB = LEGACY_WEB / "data" / DEFAULT_DB.name
 
 SESSION_COOKIE = "post_studio_session"
 SESSION_TTL = 30 * 24 * 60 * 60
@@ -234,10 +235,12 @@ class LoginThrottle:
 
 
 class App:
-    def __init__(self, db_path, secret_key):
+    def __init__(self, db_path, secret_key, allowed_origins, static_dir):
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.aes = AESGCM(secret_key)
+        self.allowed_origins = allowed_origins
+        self.static_dir = static_dir
         self.throttle = LoginThrottle()
         with self.connect() as conn:
             conn.executescript(SCHEMA)
@@ -386,6 +389,8 @@ class PostStudioHandler(SimpleHTTPRequestHandler):
                 self.json_response(405, {"error": "Method not allowed."})
                 return
             self._handle_api(method)
+        elif self.app.static_dir is None:
+            self.send_error(404)
         elif method == "GET":
             super().do_GET()
         elif method == "HEAD":
@@ -407,6 +412,8 @@ class PostStudioHandler(SimpleHTTPRequestHandler):
     def _origin_ok(self):
         origin = self.headers.get("Origin")
         if not origin:
+            return True
+        if origin in self.app.allowed_origins:
             return True
         host = self.headers.get("Host")
         return bool(host) and origin in {f"http://{host}", f"https://{host}"}
@@ -976,20 +983,47 @@ class PostStudioServer(ThreadingHTTPServer):
         self.app = app
 
 
-def build_server(host="127.0.0.1", port=8080, db_path=DEFAULT_DB, secret_key=None, public=PUBLIC):
-    app = App(db_path, secret_key if secret_key is not None else load_secret_key(DATA_DIR))
-    handler = partial(PostStudioHandler, directory=str(public))
+def build_server(host, port, db_path, secret_key, allowed_origins, static_dir):
+    app = App(db_path, secret_key, allowed_origins, static_dir)
+    handler = partial(PostStudioHandler, directory=static_dir)
     return PostStudioServer((host, port), handler, app)
 
 
 def main():
     load_env_file(ROOT / ".env")
+    load_env_file(LEGACY_WEB / ".env")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument(
+        "--static-dir", type=Path, help="Optional built frontend directory for local development."
+    )
     args = parser.parse_args()
-    db_path = Path(os.environ.get("POST_STUDIO_DB", str(DEFAULT_DB)))
-    server = build_server(args.host, args.port, db_path=db_path)
+    if args.static_dir is not None and not (args.static_dir / "index.html").is_file():
+        parser.error("--static-dir must contain the frontend index.html")
+    allowed_origins = frozenset(
+        value.strip()
+        for value in os.environ.get("POST_STUDIO_ALLOWED_ORIGINS", "").split(",")
+        if value.strip()
+    )
+    for origin in allowed_origins:
+        parsed = urlsplit(origin)
+        if parsed.scheme != "https" or not parsed.hostname or origin != f"https://{parsed.netloc}" \
+                or parsed.username is not None or "*" in parsed.netloc:
+            parser.error("POST_STUDIO_ALLOWED_ORIGINS must contain exact HTTPS origins")
+
+    default_db = LEGACY_DB if LEGACY_DB.is_file() and not DEFAULT_DB.exists() else DEFAULT_DB
+    db_path = Path(os.environ.get("POST_STUDIO_DB", str(default_db)))
+    # Preserve locally generated keys for databases created by the old web layout.
+    legacy_key = LEGACY_DB.parent / "secret.key"
+    key_dir = DATA_DIR
+    if db_path.resolve() == LEGACY_DB or (
+        not (DATA_DIR / "secret.key").exists() and legacy_key.is_file()
+    ):
+        key_dir = LEGACY_DB.parent
+    server = build_server(
+        args.host, args.port, db_path, load_secret_key(key_dir), allowed_origins, args.static_dir
+    )
     print(f"Post Studio: http://{args.host}:{server.server_port}/", flush=True)
     try:
         server.serve_forever()

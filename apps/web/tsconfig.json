@@ -5,8 +5,8 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "types": [],
-    "rootDir": "apps/web/src",
-    "outDir": "apps/web/public/js",
+    "rootDir": "src",
+    "outDir": "public/js",
     "strict": true,
     "isolatedModules": true,
     "noEmitOnError": true,
@@ -14,5 +14,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["apps/web/src/**/*.ts"]
+  "include": ["src/**/*.ts"]
 }

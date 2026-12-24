@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p ../../tsconfig.json",
+    "build": "tsc -p tsconfig.json",
     "watch": "npm run build -- --watch",
-    "dev": "npm run build && python serve.py",
+    "dev": "npm run build && python ../api/serve.py --static-dir public",
     "format": "prettier --write src public/index.html public/style.css"
   },
   "devDependencies": {
